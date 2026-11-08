@@ -2,25 +2,11 @@ import { NextResponse } from 'next/server';
 import { cms } from '@/lib/cms';
 import { clean, clientIp } from '@/lib/mail';
 import { noteFailedAttempt, tooManyAttempts } from '@/lib/classroom';
+import { videoEmbed } from '@/lib/recordings-store';
 
 /* Gives the class recording link to students who have the class access code. */
 
 const fail = (data: string) => NextResponse.json({ success: false, data });
-
-/** Turns a YouTube or Google Drive link into an embeddable player URL, when possible. */
-function embedUrl(url: string): string | null {
-  try {
-    const u = new URL(url);
-    const host = u.hostname.replace(/^www\.|^m\./, '');
-    let id = '';
-    if (host === 'youtu.be') id = u.pathname.slice(1);
-    else if (host === 'youtube.com') id = u.searchParams.get('v') || u.pathname.match(/^\/(?:live|embed|shorts)\/([\w-]+)/)?.[1] || '';
-    if (/^[\w-]{6,}$/.test(id)) return `https://www.youtube-nocookie.com/embed/${id}?rel=0&modestbranding=1`;
-    const drive = host === 'drive.google.com' && u.pathname.match(/\/file\/d\/([\w-]+)/)?.[1];
-    if (drive) return `https://drive.google.com/file/d/${drive}/preview`;
-  } catch { /* not a URL */ }
-  return null;
-}
 
 export async function POST(req: Request) {
   let b: Record<string, unknown>;
@@ -42,5 +28,5 @@ export async function POST(req: Request) {
   const url = String(c.recordingUrl ?? '').trim();
   if (!url) return fail('The recording is not ready yet. It is usually shared within a day of the class.');
 
-  return NextResponse.json({ success: true, data: 'Recording ready', url, embed: embedUrl(url) });
+  return NextResponse.json({ success: true, data: 'Recording ready', url, embed: videoEmbed(url).embed?.replace('&autoplay=1', '') ?? null });
 }

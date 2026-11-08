@@ -10,3 +10,6 @@ next-env.d.ts
 .env
 /data/
 /media/
+
+# Uploaded class videos (live on the server in /var/www/mrseo/shared/recordings)
+/recordings/

@@ -70,6 +70,7 @@ export interface Config {
     queries: Query;
     'online-classes': OnlineClass;
     'class-attendance': ClassAttendance;
+    recordings: Recording;
     posts: Post;
     pages: Page;
     'case-studies': CaseStudy;
@@ -90,6 +91,7 @@ export interface Config {
     queries: QueriesSelect<false> | QueriesSelect<true>;
     'online-classes': OnlineClassesSelect<false> | OnlineClassesSelect<true>;
     'class-attendance': ClassAttendanceSelect<false> | ClassAttendanceSelect<true>;
+    recordings: RecordingsSelect<false> | RecordingsSelect<true>;
     posts: PostsSelect<false> | PostsSelect<true>;
     pages: PagesSelect<false> | PagesSelect<true>;
     'case-studies': CaseStudiesSelect<false> | CaseStudiesSelect<true>;
@@ -116,6 +118,7 @@ export interface Config {
     'contact-page': ContactPage;
     'courses-page': CoursesPage;
     'hub-pages': HubPage;
+    'recordings-page': RecordingsPage;
   };
   globalsSelect: {
     settings: SettingsSelect<false> | SettingsSelect<true>;
@@ -124,6 +127,7 @@ export interface Config {
     'contact-page': ContactPageSelect<false> | ContactPageSelect<true>;
     'courses-page': CoursesPageSelect<false> | CoursesPageSelect<true>;
     'hub-pages': HubPagesSelect<false> | HubPagesSelect<true>;
+    'recordings-page': RecordingsPageSelect<false> | RecordingsPageSelect<true>;
   };
   locale: null;
   widgets: {
@@ -197,6 +201,9 @@ export interface OnlineClass {
   title: string;
   course?: (number | null) | Course;
   startsAt: string;
+  /**
+   * Every class stays open at least 2 hours.
+   */
   durationMins?: number | null;
   /**
    * Leave empty to generate a 6-digit code.
@@ -403,6 +410,34 @@ export interface ClassAttendance {
   name: string;
   phone?: string | null;
   ip?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Videos students watch on the Recorded Classes page (menu → Recordings). Set the page password in "Recorded classes page".
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "recordings".
+ */
+export interface Recording {
+  id: number;
+  /**
+   * e.g. SEO Course, Class 4: Keyword research
+   */
+  title: string;
+  course?: (number | null) | Course;
+  recordedOn?: string | null;
+  source?: ('upload' | 'link') | null;
+  videoFile?: string | null;
+  /**
+   * YouTube (set to Unlisted) or Google Drive (Share → Anyone with the link).
+   */
+  videoUrl?: string | null;
+  /**
+   * Optional. Shown under the video.
+   */
+  description?: string | null;
+  published?: boolean | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1440,6 +1475,10 @@ export interface PayloadLockedDocument {
         value: number | ClassAttendance;
       } | null)
     | ({
+        relationTo: 'recordings';
+        value: number | Recording;
+      } | null)
+    | ({
         relationTo: 'posts';
         value: number | Post;
       } | null)
@@ -1574,6 +1613,22 @@ export interface ClassAttendanceSelect<T extends boolean = true> {
   name?: T;
   phone?: T;
   ip?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "recordings_select".
+ */
+export interface RecordingsSelect<T extends boolean = true> {
+  title?: T;
+  course?: T;
+  recordedOn?: T;
+  source?: T;
+  videoFile?: T;
+  videoUrl?: T;
+  description?: T;
+  published?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2918,6 +2973,25 @@ export interface HubPage {
   createdAt?: string | null;
 }
 /**
+ * Password for the Recorded Classes page. Share it with your students on WhatsApp.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "recordings-page".
+ */
+export interface RecordingsPage {
+  id: number;
+  /**
+   * Students type this to open the page. Changing it signs everyone out, so they need the new password.
+   */
+  password?: string | null;
+  /**
+   * Optional note shown above the videos.
+   */
+  intro?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "settings_select".
  */
@@ -3314,6 +3388,17 @@ export interface HubPagesSelect<T extends boolean = true> {
         title?: T;
         sub?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "recordings-page_select".
+ */
+export interface RecordingsPageSelect<T extends boolean = true> {
+  password?: T;
+  intro?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

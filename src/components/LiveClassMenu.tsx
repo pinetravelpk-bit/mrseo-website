@@ -169,7 +169,7 @@ export default function LiveClassMenu({ wa }: { wa: string }) {
           {recordings.length > 0 ? (
             <div className="lc-recs">
               <h3><PlayCircle size={18} aria-hidden="true" /> Recorded sessions</h3>
-              <p>Missed a class? Watch the recording with the access code of that class.</p>
+              <p>Missed a class? Watch the recording with the access code of that class, or open <a href="/recorded-classes/">all recorded classes</a>.</p>
               <ul>
                 {recordings.map((r) => (
                   <li key={r.url}>

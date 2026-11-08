@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, ChevronDown, Menu, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, Lock, Menu, X } from 'lucide-react';
 import { courseUrl, cityUrl, industryUrl, serviceUrl, waLink } from '@/lib/site';
 import Icon, { WhatsAppIcon } from './Icon';
 import HeaderEffects from './HeaderEffects';
@@ -122,6 +122,7 @@ export default function Header({ nav }: { nav: NavData }) {
                 </div>
               </li>
 
+              <li><Link href="/recorded-classes/" {...active('/recorded-classes')}><Lock size={13} aria-hidden="true" /> Recordings</Link></li>
               <li><Link href="/blog/" {...active('/blog')}>Blog</Link></li>
               <li><Link href="/about/" {...active('/about')}>About</Link></li>
               <li><Link href="/contact/" {...active('/contact')}>Contact</Link></li>
@@ -176,6 +177,7 @@ export default function Header({ nav }: { nav: NavData }) {
             ))}
           </div>
         </details>
+        <Link className="mob-plain" href="/recorded-classes/">Recorded classes <small>(students)</small></Link>
         <Link className="mob-plain" href="/blog/">SEO blog</Link>
         <Link className="mob-plain" href="/about/">About Syed Mudassir Shah</Link>
         <Link className="mob-plain" href="/contact/">Contact</Link>
