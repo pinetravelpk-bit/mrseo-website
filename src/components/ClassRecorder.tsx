@@ -1,9 +1,11 @@
 'use client';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 
-/* One-click class recording for the teacher. Records the screen (with computer sound,
-   so students' voices are included) plus the teacher's microphone, and downloads the
-   video when stopped. Everything stays on the teacher's computer. */
+/* One-click class recording for the teacher. Records the screen plus the teacher's
+   microphone plus the students' voices, and downloads the video when stopped.
+   Students' voices come from the computer sound if Chrome shares it; otherwise one
+   extra click captures this tab's sound (works on every computer, Mac included).
+   Everything stays on the teacher's computer. */
 
 export type RecorderHandle = { stop: () => Promise<void>; recording: () => boolean };
 
@@ -29,6 +31,8 @@ const ClassRecorder = forwardRef<RecorderHandle, { title: string }>(function Cla
   const streams = useRef<MediaStream[]>([]);
   const audio = useRef<AudioContext | null>(null);
   const done = useRef<(() => void) | null>(null);
+  const mixRef = useRef<MediaStreamAudioDestinationNode | null>(null);
+  const [needVoices, setNeedVoices] = useState(false);
 
   useEffect(() => {
     setSupported(Boolean(navigator.mediaDevices?.getDisplayMedia) && typeof MediaRecorder !== 'undefined');
@@ -47,6 +51,8 @@ const ClassRecorder = forwardRef<RecorderHandle, { title: string }>(function Cla
     streams.current = [];
     audio.current?.close().catch(() => {});
     audio.current = null;
+    mixRef.current = null;
+    setNeedVoices(false);
   };
 
   const save = useCallback((type: string) => {
@@ -83,6 +89,7 @@ const ClassRecorder = forwardRef<RecorderHandle, { title: string }>(function Cla
       const ctx = new AudioContext();
       audio.current = ctx;
       const mix = ctx.createMediaStreamDestination();
+      mixRef.current = mix;
       [screen, mic].forEach((s) => { if (s && s.getAudioTracks().length) ctx.createMediaStreamSource(s).connect(mix); });
 
       const type = pickType();
@@ -105,11 +112,39 @@ const ClassRecorder = forwardRef<RecorderHandle, { title: string }>(function Cla
       rec.current = r;
       setSecs(0);
       setPhase('recording');
-      if (!screen.getAudioTracks().length) setError('Recording without computer sound, so students’ voices will not be in it. Next time tick “Also share system audio”.');
+      // No computer sound shared: ask for this tab's sound so students' questions are recorded.
+      if (!screen.getAudioTracks().length) setNeedVoices(true);
     } catch {
       cleanup();
       setPhase('idle');
       setError('Recording did not start. Click Record again and choose what to share.');
+    }
+  };
+
+  // Adds the classroom tab's sound (students' voices) to a running recording.
+  const addVoices = async () => {
+    const ctx = audio.current, mix = mixRef.current;
+    if (!ctx || !mix) return;
+    setError('');
+    try {
+      const tab = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: { suppressLocalAudioPlayback: false },
+        preferCurrentTab: true,
+        selfBrowserSurface: 'include',
+        systemAudio: 'exclude',
+      } as DisplayMediaStreamOptions);
+      const tracks = tab.getAudioTracks();
+      tab.getVideoTracks().forEach((t) => t.stop()); // only the sound is needed
+      if (!tracks.length) {
+        setError('No sound was shared. Click “Add students’ voices” again and keep “Also share tab audio” switched on.');
+        return;
+      }
+      streams.current.push(new MediaStream(tracks));
+      ctx.createMediaStreamSource(new MediaStream(tracks)).connect(mix);
+      setNeedVoices(false);
+    } catch {
+      setError('Students’ voices were not added. Click “Add students’ voices” and choose Share.');
     }
   };
 
@@ -142,7 +177,15 @@ const ClassRecorder = forwardRef<RecorderHandle, { title: string }>(function Cla
           <span className="rec-dot" aria-hidden="true" /> {phase === 'starting' ? 'Choose what to record…' : phase === 'saving' ? 'Saving…' : 'Record'}
         </button>
       )}
-      {error ? <span className="rec-err" role="status">{error}</span> : null}
+      {phase === 'recording' && needVoices ? (
+        <div className="rec-voices" role="alert">
+          <span>Students’ voices are not being recorded yet.</span>
+          <button type="button" className="rec-voices-btn" onClick={addVoices}>🔊 Add students’ voices</button>
+          <small>Click it, then click <b>Share</b> (keep “Also share tab audio” on).</small>
+          {error ? <small className="rec-voices-err">{error}</small> : null}
+        </div>
+      ) : null}
+      {error && !(phase === 'recording' && needVoices) ? <span className="rec-err" role="status">{error}</span> : null}
     </div>
   );
 });
