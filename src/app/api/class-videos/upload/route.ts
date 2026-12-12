@@ -4,6 +4,7 @@ import path from 'path';
 import { NextResponse } from 'next/server';
 import { cms } from '@/lib/cms';
 import { RECORDINGS_DIR, VIDEO_TYPES } from '@/lib/recordings-store';
+import { indexVideo } from '@/lib/video-index';
 
 /* Admin-only chunked video upload. Large recordings are sent in small pieces
    (Cloudflare and nginx limit the size of a single request). Each piece says where it
@@ -54,5 +55,6 @@ export async function POST(req: Request) {
 
   const file = `${id}${ext}`;
   await rename(part, path.join(RECORDINGS_DIR, file));
+  void indexVideo(path.join(RECORDINGS_DIR, file)); // continues after the reply
   return NextResponse.json({ success: true, id, file, done: true });
 }
