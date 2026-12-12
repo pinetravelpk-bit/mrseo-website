@@ -27,7 +27,7 @@ function loadScript(src: string) {
   });
 }
 
-export default function ClassRoom({ pass, title, teacher = false, onLeave }: { pass: RoomPass; title: string; teacher?: boolean; onLeave?: () => void }) {
+export default function ClassRoom({ pass, title, slug = '', teacher = false, onLeave }: { pass: RoomPass; title: string; slug?: string; teacher?: boolean; onLeave?: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const api = useRef<JitsiApi | null>(null);
   const [state, setState] = useState<'loading' | 'live' | 'ended' | 'error'>('loading');
@@ -99,7 +99,7 @@ export default function ClassRoom({ pass, title, teacher = false, onLeave }: { p
           <strong>MrSEO Classroom</strong>
           <span>{title}{teacher ? ' · You are the teacher' : ''}</span>
         </div>
-        {teacher && state === 'live' ? <ClassRecorder ref={recorder} title={title} /> : null}
+        {teacher && (state === 'live' || state === 'ended') ? <ClassRecorder ref={recorder} title={title} slug={slug} ended={state === 'ended'} /> : null}
         {state === 'live' || state === 'loading' ? (
           <button type="button" className="classroom-leave" onClick={leave}>Leave class</button>
         ) : null}

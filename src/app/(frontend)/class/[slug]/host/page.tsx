@@ -39,7 +39,7 @@ export default async function HostPage({ params }: Props) {
 
   return (
     <main id="main-content">
-      <ClassRoom teacher title={c.title as string} pass={{ domain: CLASSROOM_DOMAIN, name: String(c.room), token, displayName: name }} />
+      <ClassRoom teacher slug={slug} title={c.title as string} pass={{ domain: CLASSROOM_DOMAIN, name: String(c.room), token, displayName: name }} />
     </main>
   );
 }

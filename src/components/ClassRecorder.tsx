@@ -1,11 +1,13 @@
 'use client';
+import { DriveUpload, type UploadState } from '@/lib/drive-upload-client';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 
 /* One-click class recording for the teacher. Records the screen plus the teacher's
    microphone plus the students' voices, and downloads the video when stopped.
    Students' voices come from the computer sound if Chrome shares it; otherwise one
    extra click captures this tab's sound (works on every computer, Mac included).
-   Everything stays on the teacher's computer. */
+   If Google Drive is connected, the recording is also sent there during the class and
+   added to Recorded classes (unpublished). A copy is always saved to this computer. */
 
 export type RecorderHandle = { stop: () => Promise<void>; recording: () => boolean };
 
@@ -21,7 +23,7 @@ const clock = (s: number) => {
 };
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
 
-const ClassRecorder = forwardRef<RecorderHandle, { title: string }>(function ClassRecorder({ title }, ref) {
+const ClassRecorder = forwardRef<RecorderHandle, { title: string; slug: string; ended: boolean }>(function ClassRecorder({ title, slug, ended }, ref) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [secs, setSecs] = useState(0);
   const [error, setError] = useState('');
@@ -33,18 +35,29 @@ const ClassRecorder = forwardRef<RecorderHandle, { title: string }>(function Cla
   const done = useRef<(() => void) | null>(null);
   const mixRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const [needVoices, setNeedVoices] = useState(false);
+  const [driveOn, setDriveOn] = useState(false);
+  const [upload, setUpload] = useState<UploadState | null>(null);
+  const drive = useRef<DriveUpload | null>(null);
+  const uploading = Boolean(upload && upload.status !== 'done');
 
   useEffect(() => {
     setSupported(Boolean(navigator.mediaDevices?.getDisplayMedia) && typeof MediaRecorder !== 'undefined');
+    fetch('/api/class-videos/drive/', { credentials: 'include' }).then((r) => r.json()).then((j) => setDriveOn(Boolean(j.ready))).catch(() => {});
   }, []);
 
   useEffect(() => {
     if (phase !== 'recording') return;
     const t = setInterval(() => setSecs((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, [phase]);
+
+  // Closing the tab now would lose the recording or the rest of the upload.
+  useEffect(() => {
+    if (phase !== 'recording' && !uploading) return;
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
     window.addEventListener('beforeunload', warn);
-    return () => { clearInterval(t); window.removeEventListener('beforeunload', warn); };
-  }, [phase]);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [phase, uploading]);
 
   const cleanup = () => {
     streams.current.forEach((s) => s.getTracks().forEach((t) => t.stop()));
@@ -96,9 +109,13 @@ const ClassRecorder = forwardRef<RecorderHandle, { title: string }>(function Cla
       const out = new MediaStream([...screen.getVideoTracks(), ...mix.stream.getAudioTracks()]);
       const r = new MediaRecorder(out, { mimeType: type || undefined, videoBitsPerSecond: 900_000, audioBitsPerSecond: 96_000 });
       chunks.current = [];
-      r.ondataavailable = (e) => { if (e.data.size) chunks.current.push(e.data); };
+      const up = driveOn ? new DriveUpload(slug, r.mimeType || type, setUpload) : null;
+      drive.current = up;
+      if (up) setUpload({ status: 'uploading', sent: 0, total: 0 });
+      r.ondataavailable = (e) => { if (e.data.size) { chunks.current.push(e.data); up?.push(e.data); } };
       r.onstop = () => {
         setPhase('saving');
+        up?.end();
         save(r.mimeType || type);
         cleanup();
         setPhase('idle');
@@ -164,16 +181,31 @@ const ClassRecorder = forwardRef<RecorderHandle, { title: string }>(function Cla
 
   useEffect(() => () => { if (rec.current && rec.current.state !== 'inactive') rec.current.stop(); }, []);
 
+  // The class was closed from its own toolbar: finish the recording.
+  useEffect(() => { if (ended) void stop(); }, [ended, stop]);
+
   if (!supported) return null;
+
+  const mb = (n: number) => `${Math.round(n / 1048576)} MB`;
+  const driveText = !upload
+    ? ''
+    : upload.status === 'done'
+      ? '✓ Saved to Google Drive. Publish it in admin → Recorded classes.'
+      : upload.status === 'retrying'
+        ? `Google Drive: trying again (${mb(upload.sent)} sent)`
+        : phase === 'recording'
+          ? `Google Drive: ${mb(upload.sent)} sent`
+          : `Sending to Google Drive: ${mb(upload.sent)} of ${mb(upload.total)}. Keep this tab open.`;
 
   return (
     <div className="rec-ctl">
+      {driveText ? <span className={`rec-drive is-${upload!.status}`} role="status" title={upload!.error}>{driveText}</span> : null}
       {phase === 'recording' ? (
         <button type="button" className="rec-btn is-on" onClick={() => stop()} title="Stop and download the recording">
           <span className="rec-dot" aria-hidden="true" /> REC {clock(secs)} <span className="rec-stop">Stop</span>
         </button>
-      ) : (
-        <button type="button" className="rec-btn" onClick={start} disabled={phase !== 'idle'} title="Record this class to your computer">
+      ) : ended ? null : (
+        <button type="button" className="rec-btn" onClick={start} disabled={phase !== 'idle' || uploading} title="Record this class to your computer">
           <span className="rec-dot" aria-hidden="true" /> {phase === 'starting' ? 'Choose what to record…' : phase === 'saving' ? 'Saving…' : 'Record'}
         </button>
       )}
